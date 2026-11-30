@@ -214,5 +214,19 @@ async getAdminUsers(): Promise<any[]> {
 }
 
 
+async getActivityLogs() {
+  const { data, error } = await supabase
+    .from('activity_logs')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(50);
+
+  if (error) {
+    throw error;
+  }
+
+  return data;
+}
+
 
 }

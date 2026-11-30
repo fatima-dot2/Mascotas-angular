@@ -53,12 +53,14 @@ export class Calendar {
   monthTitle = '';
   allEvents: CalendarEvent[] = [];
 
-  constructor(
-    private appointmentService: AppointmentService,
-    private reminderService: ReminderService
-  ) {
-    this.refreshCalendar();
-  }
+  
+constructor(
+  private appointmentService: AppointmentService,
+  private reminderService: ReminderService
+) {
+  this.refreshCalendar();
+}
+
 
   private toDateString(date: Date): string {
     const year = date.getFullYear();
@@ -97,8 +99,10 @@ export class Calendar {
       );
   }
 
-  refreshCalendar(): void {
-    const appointments = this.appointmentService.getAppointments();
+  
+async refreshCalendar(): Promise<void> {
+  try {
+    const appointments = await this.appointmentService.getAppointments();
     const reminders = this.reminderService.getReminders();
 
     this.allEvents = [
@@ -111,7 +115,14 @@ export class Calendar {
     ];
 
     this.buildCalendar();
+  } catch (error) {
+    console.error('Error al cargar el calendario:', error);
+    this.allEvents = this.reminderService.getReminders()
+      .map(reminder => this.mapReminder(reminder));
+    this.buildCalendar();
   }
+}
+
 
   private mapAppointment(
     appointment: Appointment

@@ -43,6 +43,15 @@ export class Agenda {
 
   minDate = this.getToday();
 
+  getToday(): string {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
+  }
+
 
   vaccineReminders: VaccineReminder[] = [];
 
@@ -57,80 +66,76 @@ export class Agenda {
   reminderError = '';
 
 
-  constructor(
-    private appointmentService: AppointmentService,
-    private healthRecordService: HealthRecordService,
-    private reminderService: ReminderService
-  ) {
-    this.loadAppointments();
-    this.loadVaccineReminders();
-  }
+  
+constructor(
+  private appointmentService: AppointmentService,
+  private healthRecordService: HealthRecordService,
+  private reminderService: ReminderService
+) {
+  this.loadAppointments();
+  this.loadVaccineReminders();
+}
 
-
-
-  private getToday(): string {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-
-    return `${year}-${month}-${day}`;
-  }
-
-
-  loadAppointments(): void {
-    this.appointments = this.appointmentService
-      .getAppointments()
+async loadAppointments(): Promise<void> {
+  try {
+    this.appointments = (await this.appointmentService
+      .getAppointments())
       .sort((a, b) => {
         const first = `${a.date}T${a.time}`;
         const second = `${b.date}T${b.time}`;
 
         return first.localeCompare(second);
       });
+  } catch (error) {
+    console.error('Error al cargar las citas:', error);
+    this.error = 'No se pudieron cargar las citas.';
+  }
+}
+
+
+async addAppointment(): Promise<void> {
+  this.error = '';
+  this.success = '';
+
+  if (
+    !this.petName.trim() ||
+    !this.date ||
+    !this.time ||
+    !this.reason.trim() ||
+    !this.veterinarian.trim()
+  ) {
+    this.error = 'Completa todos los campos.';
+    return;
   }
 
-  addAppointment(): void {
-    this.error = '';
-    this.success = '';
+  if (this.date < this.minDate) {
+    this.error = 'Selecciona una fecha de hoy en adelante.';
+    return;
+  }
 
-    if (
-      !this.petName.trim() ||
-      !this.date ||
-      !this.time ||
-      !this.reason.trim() ||
-      !this.veterinarian.trim()
-    ) {
-      this.error = 'Completa todos los campos.';
-      return;
-    }
+  const selectedDate = new Date(`${this.date}T${this.time}`);
+  const now = new Date();
 
-    if (this.date < this.minDate) {
-      this.error = 'Selecciona una fecha de hoy en adelante.';
-      return;
-    }
+  if (selectedDate.getTime() < now.getTime()) {
+    this.error = 'Selecciona una hora futura.';
+    return;
+  }
 
-    const selectedDate = new Date(`${this.date}T${this.time}`);
-    const now = new Date();
+  const duplicate = this.appointments.some(appointment =>
+    appointment.date === this.date &&
+    appointment.time === this.time &&
+    appointment.veterinarian.trim().toLowerCase() ===
+      this.veterinarian.trim().toLowerCase()
+  );
 
-    if (selectedDate.getTime() < now.getTime()) {
-      this.error = 'Selecciona una hora futura.';
-      return;
-    }
+  if (duplicate) {
+    this.error =
+      'Ya tienes una cita con ese veterinario en esa fecha y hora.';
+    return;
+  }
 
-    const duplicate = this.appointments.some(appointment =>
-      appointment.date === this.date &&
-      appointment.time === this.time &&
-      appointment.veterinarian.trim().toLowerCase() ===
-        this.veterinarian.trim().toLowerCase()
-    );
-
-    if (duplicate) {
-      this.error =
-        'Ya tienes una cita con ese veterinario en esa fecha y hora.';
-      return;
-    }
-
-    this.appointmentService.addAppointment({
+  try {
+    await this.appointmentService.addAppointment({
       petName: this.petName.trim(),
       petType: this.petType,
       date: this.date,
@@ -140,7 +145,7 @@ export class Agenda {
       status: 'Pendiente'
     });
 
-    this.loadAppointments();
+    await this.loadAppointments();
 
     this.petName = '';
     this.petType = 'perro';
@@ -150,23 +155,35 @@ export class Agenda {
     this.veterinarian = '';
 
     this.success = '¡La cita se registró correctamente!';
+  } catch (error) {
+    console.error('Error al registrar cita:', error);
+    this.error = 'No se pudo registrar la cita. Inténtalo nuevamente.';
+  }
+}
+
+
+  
+async deleteAppointment(id: number): Promise<void> {
+  const confirmed = confirm(
+    '¿Seguro que deseas eliminar esta cita?'
+  );
+
+  if (!confirmed) {
+    return;
   }
 
-  deleteAppointment(id: number): void {
-    const confirmed = confirm(
-      '¿Seguro que deseas eliminar esta cita?'
-    );
-
-    if (!confirmed) {
-      return;
-    }
-
-    this.appointmentService.deleteAppointment(id);
-    this.loadAppointments();
+  try {
+    await this.appointmentService.deleteAppointment(id);
+    await this.loadAppointments();
 
     this.success = 'La cita se eliminó correctamente.';
     this.error = '';
+  } catch (error) {
+    console.error('Error al eliminar cita:', error);
+    this.error = 'No se pudo eliminar la cita.';
   }
+}
+
 
   getStatus(appointment: Appointment): string {
     if (appointment.status === 'Completada') {
@@ -182,39 +199,46 @@ export class Agenda {
       : 'Pendiente';
   }
 
-  markCompleted(appointment: Appointment): void {
-    this.error = '';
-    this.success = '';
+  
+async markCompleted(appointment: Appointment): Promise<void> {
+  this.error = '';
+  this.success = '';
 
-    if (appointment.status === 'Completada') {
-      this.error = 'Esta cita ya está marcada como completada.';
-      return;
-    }
+  if (appointment.status === 'Completada') {
+    this.error = 'Esta cita ya está marcada como completada.';
+    return;
+  }
 
-    const appointmentDate = new Date(
-      `${appointment.date}T${appointment.time}`
-    );
+  const appointmentDate = new Date(
+    `${appointment.date}T${appointment.time}`
+  );
 
-    if (appointmentDate.getTime() > Date.now()) {
-      this.error =
-        'Solo puedes completar una cita cuando ya haya ocurrido.';
-      return;
-    }
+  if (appointmentDate.getTime() > Date.now()) {
+    this.error =
+      'Solo puedes completar una cita cuando ya haya ocurrido.';
+    return;
+  }
 
-    const confirmed = confirm(
-      `¿Confirmas que la cita de ${appointment.petName} ya se realizó?`
-    );
+  const confirmed = confirm(
+    `¿Confirmas que la cita de ${appointment.petName} ya se realizó?`
+  );
 
-    if (!confirmed) {
-      return;
-    }
+  if (!confirmed) {
+    return;
+  }
 
-    this.appointmentService.markCompleted(appointment.id);
-    this.loadAppointments();
+  try {
+    await this.appointmentService.markCompleted(appointment.id);
+    await this.loadAppointments();
 
     this.success =
       'Cita marcada como completada. Ahora puedes crear su registro de salud.';
+  } catch (error) {
+    console.error('Error al completar cita:', error);
+    this.error = 'No se pudo actualizar la cita.';
   }
+}
+
 
 
   hasHealthRecord(appointmentId: number): boolean {
