@@ -1286,6 +1286,7 @@ veterinarios: Veterinarian[] = [];
 cargandoVeterinarios = false;
 errorVeterinarios = '';
 mensajeVeterinarios = '';
+  mensajeUsuarios = '';
 
 // Formulario
 nombreVeterinario = '';
@@ -1933,6 +1934,44 @@ cerrarDetallesMascota(): void {
   cerrarDetalles(): void {
     this.usuarioSeleccionado = null;
   }
+
+  async cambiarEstadoUsuario(usuario: AdminUser): Promise<void> {
+  if (usuario.role !== 'cliente') {
+    return;
+  }
+
+  const nuevoEstado = !usuario.is_active;
+
+  const accion = nuevoEstado ? 'activar' : 'desactivar';
+
+  const confirmado = confirm(
+    `¿Estás seguro de que deseas ${accion} la cuenta de ${usuario.email}?`
+  );
+
+  if (!confirmado) {
+    return;
+  }
+
+  try {
+    const mensaje = await this.authService.updateUserStatus(
+      usuario.id,
+      nuevoEstado
+    );
+
+    usuario.is_active = nuevoEstado;
+
+    this.usuarios = [...this.usuarios];
+    this.filtrarUsuarios();
+
+    this.mensajeUsuarios = mensaje;
+
+    this.cdr.detectChanges();
+
+  } catch (error: any) {
+    this.error = error.message || 'No se pudo cambiar el estado de la cuenta.';
+    console.error('Error al cambiar estado:', error);
+  }
+}
 
   // Cerrar sesión
   async cerrarSesion(): Promise<void> {
