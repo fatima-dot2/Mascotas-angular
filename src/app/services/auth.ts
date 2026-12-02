@@ -213,6 +213,42 @@ async getAdminUsers(): Promise<any[]> {
   }
 }
 
+async updateUserStatus(
+  userId: string,
+  isActive: boolean
+): Promise<string> {
+  const token = await this.getAccessToken();
+
+  if (!token) {
+    throw new Error('No hay una sesión activa.');
+  }
+
+  const response = await fetch(
+    `${this.workerUrl}/api/admin/users/status`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        userId,
+        isActive
+      })
+    }
+  );
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(
+      result.message || 'No se pudo actualizar el estado.'
+    );
+  }
+
+  return result.message;
+}
+
 
 async getActivityLogs() {
   const { data, error } = await supabase

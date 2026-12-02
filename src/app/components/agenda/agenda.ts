@@ -30,6 +30,7 @@ import {
 export class Agenda {
 
   appointments: Appointment[] = [];
+  healthRecords: HealthRecord[] = [];
 
   petName = '';
   petType: 'perro' | 'gato' | 'otro' = 'perro';
@@ -74,6 +75,7 @@ constructor(
 ) {
   this.loadAppointments();
   this.loadVaccineReminders();
+  this.loadHealthRecords();
 }
 
 async loadAppointments(): Promise<void> {
@@ -89,6 +91,16 @@ async loadAppointments(): Promise<void> {
   } catch (error) {
     console.error('Error al cargar las citas:', error);
     this.error = 'No se pudieron cargar las citas.';
+  }
+}
+
+async loadHealthRecords(): Promise<void> {
+  try {
+    this.healthRecords =
+      await this.healthRecordService.getRecords();
+  } catch (error) {
+    console.error('Error al cargar historiales médicos:', error);
+    this.error = 'No se pudieron cargar los historiales médicos.';
   }
 }
 
@@ -241,12 +253,13 @@ async markCompleted(appointment: Appointment): Promise<void> {
 
 
 
-  hasHealthRecord(appointmentId: number): boolean {
-    return this.healthRecordService
-      .hasRecordForAppointment(appointmentId);
-  }
+ hasHealthRecord(appointmentId: number): boolean {
+  return this.healthRecords.some(
+    record => record.appointmentId === appointmentId
+  );
+}
 
-  createHealthRecord(appointment: Appointment): void {
+  async createHealthRecord(appointment: Appointment): Promise<void> {
     this.error = '';
     this.success = '';
 
@@ -308,15 +321,26 @@ async markCompleted(appointment: Appointment): Promise<void> {
       return;
     }
 
-    this.healthRecordService.addRecord({
-      petName: appointment.petName,
-      petType: appointment.petType,
-      date: appointment.date,
-      eventType: eventTypes[index],
-      veterinarian: appointment.veterinarian,
-      details: details.trim(),
-      appointmentId: appointment.id
-    });
+    try {
+  await this.healthRecordService.addRecord({
+    petName: appointment.petName,
+    petType: appointment.petType,
+    date: appointment.date,
+    eventType: eventTypes[index],
+    veterinarian: appointment.veterinarian,
+    details: details.trim(),
+    appointmentId: appointment.id
+  });
+
+  await this.loadHealthRecords();
+
+  this.success =
+    'Registro creado. Ya puedes consultarlo en el Historial de Salud.';
+
+} catch (error) {
+  console.error('Error al crear registro médico:', error);
+  this.error = 'No se pudo guardar el registro médico.';
+}
 
     this.success =
       'Registro creado. Ya puedes consultarlo en el Historial de Salud.';
@@ -401,8 +425,7 @@ async markCompleted(appointment: Appointment): Promise<void> {
   }
 
   get petHealthSummaries() {
-    const records: HealthRecord[] =
-      this.healthRecordService.getRecords();
+  const records = this.healthRecords;
 
     const reminders = this.reminderService.getReminders();
 

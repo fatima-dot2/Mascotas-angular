@@ -118,10 +118,10 @@
           <button
             type="submit"
             class="btn btn-health w-100"
-            [disabled]="!healthForm.valid"
+            [disabled]="!healthForm.valid || saving"
           >
             <i class="bi bi-clipboard-plus me-2"></i>
-            Guardar registro
+            {{ saving ? "Guardando..." : "Guardar registro" }}
           </button>
         </form>
       </section>
@@ -181,8 +181,15 @@
           </button>
         </div>
 
-        <div *ngIf="filteredRecords.length === 0" class="empty-state">
-          <div class="empty-icon">📋</div>
+        <div *ngIf="loading" class="text-center py-4">
+          <div class="spinner-border text-primary" role="status"></div>
+          <p class="mt-2">Cargando historial médico...</p>
+        </div>
+
+        <div
+          *ngIf="!loading && filteredRecords.length === 0"
+          class="empty-state"
+        >
           <h3>No hay registros para mostrar</h3>
           <p>
             Agrega un registro o modifica los filtros de búsqueda.
@@ -228,7 +235,7 @@
               <i class="bi bi-trash"></i>
             </button>
           </div>
-        </article>
+                </article>
       </section>
     </div>
   </div>
@@ -239,4 +246,3 @@
     de una clínica veterinaria ni las indicaciones de un profesional.
   </p>
 </div>
-

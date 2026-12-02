@@ -1,5 +1,5 @@
 
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
@@ -17,7 +17,8 @@ import {
   templateUrl: './health-history.html',
   styleUrl: './health-history.css'
 })
-export class HealthHistory {
+export class HealthHistory implements OnInit {
+
   records: HealthRecord[] = [];
 
   petName = '';
@@ -32,6 +33,8 @@ export class HealthHistory {
 
   error = '';
   success = '';
+  loading = false;
+  saving = false;
 
   minDate = this.getToday();
 
@@ -46,7 +49,9 @@ export class HealthHistory {
 
   constructor(
     private healthRecordService: HealthRecordService
-  ) {
+  ) {}
+
+  ngOnInit(): void {
     this.loadRecords();
   }
 
@@ -59,10 +64,18 @@ export class HealthHistory {
     return `${year}-${month}-${day}`;
   }
 
-  loadRecords(): void {
-    this.records = this.healthRecordService
-      .getRecords()
-      .sort((a, b) => b.date.localeCompare(a.date));
+  async loadRecords(): Promise<void> {
+    this.loading = true;
+    this.error = '';
+
+    try {
+      this.records = await this.healthRecordService.getRecords();
+    } catch (error) {
+      console.error(error);
+      this.error = 'No se pudo cargar el historial médico.';
+    } finally {
+      this.loading = false;
+    }
   }
 
   get filteredRecords(): HealthRecord[] {
@@ -83,7 +96,7 @@ export class HealthHistory {
     });
   }
 
-  addRecord(): void {
+  async addRecord(): Promise<void> {
     this.error = '';
     this.success = '';
 
@@ -102,28 +115,37 @@ export class HealthHistory {
       return;
     }
 
-    this.healthRecordService.addRecord({
-      petName: this.petName.trim(),
-      petType: this.petType,
-      date: this.date,
-      eventType: this.eventType,
-      veterinarian: this.veterinarian.trim(),
-      details: this.details.trim()
-    });
+    this.saving = true;
 
-    this.loadRecords();
+    try {
+      await this.healthRecordService.addRecord({
+        petName: this.petName.trim(),
+        petType: this.petType,
+        date: this.date,
+        eventType: this.eventType,
+        veterinarian: this.veterinarian.trim(),
+        details: this.details.trim()
+      });
 
-    this.petName = '';
-    this.petType = 'perro';
-    this.date = this.getToday();
-    this.eventType = 'Consulta veterinaria';
-    this.veterinarian = '';
-    this.details = '';
+      await this.loadRecords();
 
-    this.success = 'El registro de salud se guardó correctamente.';
+      this.petName = '';
+      this.petType = 'perro';
+      this.date = this.getToday();
+      this.eventType = 'Consulta veterinaria';
+      this.veterinarian = '';
+      this.details = '';
+
+      this.success = 'El registro de salud se guardó correctamente.';
+    } catch (error) {
+      console.error(error);
+      this.error = 'No se pudo guardar el registro de salud.';
+    } finally {
+      this.saving = false;
+    }
   }
 
-  deleteRecord(id: number): void {
+  async deleteRecord(id: number): Promise<void> {
     const confirmed = confirm(
       '¿Deseas eliminar este registro del historial?'
     );
@@ -132,11 +154,18 @@ export class HealthHistory {
       return;
     }
 
-    this.healthRecordService.deleteRecord(id);
-    this.loadRecords();
-
-    this.success = 'El registro se eliminó correctamente.';
     this.error = '';
+    this.success = '';
+
+    try {
+      await this.healthRecordService.deleteRecord(id);
+      await this.loadRecords();
+
+      this.success = 'El registro se eliminó correctamente.';
+    } catch (error) {
+      console.error(error);
+      this.error = 'No se pudo eliminar el registro.';
+    }
   }
 
   selectPet(pet: 'todos' | PetType): void {
